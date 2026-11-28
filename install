@@ -18,14 +18,14 @@ IS_MACOS=false
 [[ "$OS" == Linux* ]] && IS_LINUX=true
 [[ "$OS" == "Darwin" ]] && IS_MACOS=true
 
-# Only bash and zsh are supported: the devbox init hook written below and the
-# init_hooks of the devbox plugins are bash/zsh code.
+# Only bash, zsh and fish are supported: the installer writes the devbox init
+# hook for these shells only.
 case "$(basename "$SHELL")" in
-    bash|zsh)
+    bash|zsh|fish)
         ;;
     *)
-        echo "Unsupported shell '$SHELL' (supported: bash, zsh)." >&2
-        echo "Please switch your login shell to bash or zsh (e.g. 'chsh -s /bin/zsh') and run the installer again." >&2
+        echo "Unsupported shell '$SHELL' (supported: bash, zsh, fish)." >&2
+        echo "Please switch your login shell to bash, zsh or fish (e.g. 'chsh -s /bin/zsh') and run the installer again." >&2
         exit 1
         ;;
 esac
@@ -257,13 +257,89 @@ function add_init_hook() {
     fi
 }
 
+# fish sources every file in conf.d at startup in alphabetical order, so each
+# hook gets its own file there and config.fish stays untouched. Like the rc
+# line for bash and zsh, these files only start devbox: everything else comes
+# from the init hook of the devbox plugin ('machine aliases fish'), so it
+# updates with every machine release.
+fish_config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/fish"
+# Runs before modac-devbox.fish, so the devbox init hook sees HOMEBREW_PREFIX.
+fish_brew_hook_file="$fish_config_dir/conf.d/modac-brew.fish"
+fish_devbox_hook_file="$fish_config_dir/conf.d/modac-devbox.fish"
+# Like .bashrc and .zshrc, the hook only runs in interactive shells: otherwise
+# every 'fish -c' would pay for it.
+fish_devbox_hook='# Written by the modac-dev-machine-setup installer.
+status is-interactive; or return
+# devbox picks the syntax of its output (and of the refresh-global alias) from
+# $SHELL, so devbox always sees fish here. SHELL itself stays unchanged: an
+# exported SHELL=fish would break the devbox hook of a zsh started from fish.
+function devbox
+    SHELL=(status fish-path) command devbox $argv
+end
+devbox global shellenv --init-hook | source'
+
+# Prints the first fish config file, except $1, that contains $2.
+function find_fish_hook() {
+    # shortcut: hooks in functions/ or in sourced files are not found.
+    grep -lF "$2" "$fish_config_dir/config.fish" "$fish_config_dir"/conf.d/*.fish 2>/dev/null | grep -vxF "$1" | head -n 1
+}
+
+# Writes the hook $3 to the conf.d file $1, unless another fish config file
+# already contains $2: the hook would then run twice.
+function add_fish_hook() {
+    local file=$1 pattern=$2 hook=$3
+    local existing
+    existing=$(find_fish_hook "$file" "$pattern")
+
+    if [[ -n "$existing" ]]; then
+        skip "'$pattern' already set up in $existing"
+        return 0
+    fi
+
+    if [[ "$(cat "$file" 2>/dev/null)" == "$hook" ]]; then
+        skip "'$pattern' already set up in $file"
+        return 0
+    fi
+
+    info "Adding '$pattern' to $file"
+    mkdir -p "$(dirname "$file")"
+    echo "$hook" > "$file"
+    success "Updated $file"
+}
+
+function add_fish_init_hooks() {
+    if ! command -v fish >/dev/null 2>&1 && [[ "$(basename "$SHELL")" != "fish" ]]; then
+        return 0
+    fi
+
+    # fish does not read ~/.profile, where the Homebrew install puts its shellenv.
+    # The absolute path is needed, because brew is not on the PATH yet.
+    local brew_bin
+    brew_bin=$(command -v brew || true)
+    if [[ -n "$brew_bin" ]]; then
+        add_fish_hook "$fish_brew_hook_file" "brew shellenv" "# Written by the modac-dev-machine-setup installer.
+$brew_bin shellenv fish | source"
+    fi
+
+    add_fish_hook "$fish_devbox_hook_file" "devbox global shellenv" "$fish_devbox_hook"
+    local devbox_hook
+    devbox_hook=$(find_fish_hook "$fish_devbox_hook_file" "devbox global shellenv")
+    if [[ -n "$devbox_hook" ]] && ! grep -qE 'set .*SHELL |SHELL=' "$devbox_hook"; then
+        warn "$devbox_hook does not set SHELL to fish. devbox then prints bash syntax unless fish is your login shell."
+    fi
+}
+
 function show_next_steps() {
-    # $SHELL is bash or zsh here: the shell check at the top exits otherwise.
-    local shell_rc="~/.$(basename "$SHELL")rc"
+    # $SHELL is bash, zsh or fish here: the shell check at the top exits otherwise.
+    local reload_cmd="source ~/.$(basename "$SHELL")rc"
+    if [[ "$(basename "$SHELL")" == "fish" ]]; then
+        # The hook may live in a file of the user, so fish reloads its whole config.
+        reload_cmd="exec fish"
+    fi
 
     echo ""
     echo -e "${BOLD}${CYAN}Next Steps:${RESET}"
-    echo -e "  ${CYAN}1.${RESET} Run: ${BOLD}source $shell_rc${RESET}"
+    echo -e "  ${CYAN}1.${RESET} Run: ${BOLD}$reload_cmd${RESET}"
     echo -e "  ${CYAN}2.${RESET} Run: ${BOLD}machine provision${RESET}"
     echo -e "\n${DIM}Installation log: $logfile${RESET}\n"
 }
@@ -346,6 +422,7 @@ fi
 for shell in bash zsh; do
     add_init_hook "$shell"
 done
+add_fish_init_hooks
 
 # Create devbox global configuration
 default_devbox_dir="$HOME/.local/share/devbox/global/default"
@@ -368,7 +445,8 @@ fi
 
 execute "Installing machine CLI via devbox ${BOLD}(this might take a while)${RESET}" devbox global update
 info "Loading devbox environment"
-eval "$(devbox global shellenv --preserve-path-stack -r 2>> "$logfile")" && hash -r 2>> "$logfile"
+# This script runs in bash, so devbox has to print bash syntax even if $SHELL is fish.
+eval "$(SHELL="$BASH" devbox global shellenv --preserve-path-stack -r 2>> "$logfile")" && hash -r 2>> "$logfile"
 success "Environment loaded"
 
 echo "Installation completed at $(date)" >> "$logfile"

@@ -6,26 +6,11 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const aliasesContent = ` qlone() {
-    if [ "$#" -ne 1 ]; then
-      echo "Usage: qlone <modell-aachen repository>" >&2
-      exit 1
-    fi
-
-    local repo="$1"
-
-    if [ -z "$REPOS_DIRECTORY" ] || [ ! -d "$REPOS_DIRECTORY" ] ; then
-        echo "repos directory '$REPOS_DIRECTORY' does not exist!"
-        return
-    fi
-
-    local repo_path="$REPOS_DIRECTORY/$repo"
-
-    if [ ! -d "$repo_path" ] ; then
-        gh repo clone "modell-aachen/$repo" "$repo_path"
-    fi
-
-    cd "$repo_path"
+const aliasesContent = `# Das Skript qlone klont das Repo und gibt seinen Pfad aus. Ein Skript kann
+# das Verzeichnis der Shell nicht wechseln, deshalb macht das diese Funktion.
+qlone() {
+    local repo_path
+    repo_path="$(command qlone "$@")" && cd "$repo_path"
 }
 
 _qlone-completion()
@@ -123,12 +108,49 @@ if [ -z "$KUBECONFIG" ] && [ -f "$HOME/.kube/config" ] && command -v kubectl >/d
 fi
 `
 
+// aliasesFishContent is the fish counterpart of aliasesContent. The devbox
+// plugin loads it from its init hook, so it updates with every machine release.
+const aliasesFishContent = `# fish builds fish_complete_path at startup, before devbox extends XDG_DATA_DIRS.
+# The completions of the devbox packages are added here, like fish does at
+# startup before the last entry (generated_completions).
+for dir in (string split : -- $XDG_DATA_DIRS)/fish/vendor_completions.d
+    contains -- $dir $fish_complete_path
+    or set fish_complete_path $fish_complete_path[1..-2] $dir $fish_complete_path[-1]
+end
+
+# direnv's own vendor_conf.d file or a user hook in conf.d may have loaded it.
+if command -q direnv; and not functions -q __direnv_export_eval
+    direnv hook fish | source
+end
+
+# kubectl gets no implicit context outside a kubie shell. Inside kubie,
+# KUBECONFIG points to its temporary config, which stays untouched.
+if test -z "$KUBECONFIG"; and test -f $HOME/.kube/config; and command -q kubectl
+    if kubectl --kubeconfig=$HOME/.kube/config config current-context >/dev/null 2>&1
+        kubectl --kubeconfig=$HOME/.kube/config config unset current-context >/dev/null
+    end
+end
+
+# The abbreviations expand on space, so the completions of kubectl and kubie
+# apply. kubie starts a fish subshell here, so the PATH trick that kctx and
+# kns need in bash (against a bash-minimal) is not needed.
+abbr -a k kubectl
+abbr -a kctx kubie ctx
+abbr -a kns kubie ns
+`
+
 var aliasesCmd = &cobra.Command{
-	Use:   "aliases",
-	Short: "Output shell aliases and completions",
-	Long:  "Sets aliases and functions in shell like qlone, k",
+	Use:       "aliases [fish]",
+	Short:     "Output shell aliases and completions",
+	Long:      "Sets aliases and functions in shell like qlone, k. Without argument for bash and zsh.",
+	ValidArgs: []string{"fish"},
+	Args:      cobra.MatchAll(cobra.MaximumNArgs(1), cobra.OnlyValidArgs),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		fmt.Print(aliasesContent)
+		content := aliasesContent
+		if len(args) == 1 {
+			content = aliasesFishContent
+		}
+		fmt.Fprint(cmd.OutOrStdout(), content)
 		return nil
 	},
 }

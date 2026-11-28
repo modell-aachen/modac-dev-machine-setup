@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Clones a modell-aachen repository into REPOS_DIRECTORY, unless it is already
+# there, and prints its path. A script cannot change its caller's directory, so
+# the qlone function of 'machine aliases' (bash, zsh) changes into that path.
+set -e
+
+if [ "$#" -ne 1 ]; then
+    echo "Usage: qlone <modell-aachen repository>" >&2
+    exit 1
+fi
+
+if [ -z "$REPOS_DIRECTORY" ] || [ ! -d "$REPOS_DIRECTORY" ]; then
+    echo "repos directory '$REPOS_DIRECTORY' does not exist!" >&2
+    exit 1
+fi
+
+repo_path="$REPOS_DIRECTORY/$1"
+
+if [ ! -d "$repo_path" ]; then
+    # stdout carries only the path, so gh's output goes to stderr.
+    gh repo clone "modell-aachen/$1" "$repo_path" >&2
+fi
+
+echo "$repo_path"

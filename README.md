@@ -23,6 +23,10 @@ curl -fsSL https://raw.githubusercontent.com/modell-aachen/modac-dev-machine-set
 source ~/."$(basename $SHELL)"rc
 ```
 
+fish
+
+If fish is installed, `install` also writes the Homebrew and devbox hooks to `modac-brew.fish` and `modac-devbox.fish` in `~/.config/fish/conf.d/`. Like `.bashrc` and `.zshrc`, the devbox hook only runs in interactive fish sessions. Everything else comes from the init hook of the devbox plugin via `machine aliases fish`, so it updates with every machine release: the completions of the devbox packages, the direnv hook, the removal of the `current-context` from `~/.kube/config` outside a kubie shell and the abbreviations `k` (`kubectl`), `kctx` (`kubie ctx`) and `kns` (`kubie ns`). A hook that already exists in `config.fish` or `conf.d/` is kept and its file is skipped. Run `exec fish` afterwards.
+
 ### Login to 1Password
 
 * The 1Password app is provisioned. You should be able to login

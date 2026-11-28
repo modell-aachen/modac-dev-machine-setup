@@ -34,7 +34,8 @@ func refreshGlobalEnv(out *output.Context) error {
 	out.Step("Refreshing devbox global environment")
 
 	// The assignment keeps devbox's exit code, which `eval "$(...)"` would swallow.
-	cmd := exec.Command("bash", "-c", `shellenv="$(devbox global shellenv --preserve-path-stack -r)" && eval "$shellenv" && env`)
+	// devbox picks its output syntax from $SHELL, so it is set to bash for this call only.
+	cmd := exec.Command("bash", "-c", `shellenv="$(SHELL="$BASH" devbox global shellenv --preserve-path-stack -r)" && eval "$shellenv" && env`)
 	cmd.Stderr = out.MultiWriter(nil)
 	stdout, err := cmd.Output()
 	if err != nil {

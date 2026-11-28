@@ -12,13 +12,17 @@ import (
 // fakeDevboxScript fails or succeeds `devbox global update` and
 // `devbox global shellenv` depending on FAKE_UPDATE_EXIT and FAKE_SHELLENV_EXIT.
 // It records every shellenv call, which is what reinstalls missing packages of
-// the global profile.
+// the global profile. Like the real devbox, shellenv prints fish syntax when
+// $SHELL is fish.
 const fakeDevboxScript = `#!/bin/sh
 case "$2" in
   update) exit "${FAKE_UPDATE_EXIT:-0}" ;;
   shellenv)
     : > "$FAKE_SHELLENV_MARKER"
     [ "${FAKE_SHELLENV_EXIT:-0}" = 0 ] || exit "$FAKE_SHELLENV_EXIT"
+    case "$SHELL" in
+      *fish) echo 'if not true; end' ;;
+    esac
     echo 'export FAKE_REFRESHED=1' ;;
 esac
 `
@@ -83,5 +87,20 @@ func TestGlobalUpdate(t *testing.T) {
 				t.Errorf("environment refreshed = %v, want %v", got, tt.wantRefreshed)
 			}
 		})
+	}
+}
+
+func TestGlobalUpdateWithFishAsShell(t *testing.T) {
+	out, _ := setupFakeDevbox(t, "0", "0")
+	t.Setenv("SHELL", "/usr/local/bin/fish")
+
+	if err := GlobalUpdate(out); err != nil {
+		t.Fatalf("GlobalUpdate() error = %v", err)
+	}
+	if os.Getenv("FAKE_REFRESHED") != "1" {
+		t.Error("environment was not refreshed")
+	}
+	if got := os.Getenv("SHELL"); got != "/usr/local/bin/fish" {
+		t.Errorf("SHELL = %q after refresh, want it unchanged", got)
 	}
 }

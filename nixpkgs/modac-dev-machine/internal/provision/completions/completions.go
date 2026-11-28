@@ -1,6 +1,7 @@
 package completions
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
@@ -42,6 +43,48 @@ func Run(out *output.Context, plat platform.Platform) error {
 				out.Info(fmt.Sprintf("Warning: failed to install %s completion for %s: %v", comp.cmd, shell, err))
 			}
 		}
+	}
+
+	// fish itself or the devbox profile ships the fish completions of the other tools.
+	for _, cmd := range []string{"machine", "devbox"} {
+		if err := installFish(out, homeDir, cmd, "completion"); err != nil {
+			out.Info(fmt.Sprintf("Warning: failed to install %s completion for fish: %v", cmd, err))
+		}
+	}
+
+	return nil
+}
+
+// installFish writes the fish completion of cmd to fish's completions dir, which
+// fish autoloads from. fish needs the file name <cmd>.fish, so there is no
+// version in it: the file is regenerated and only rewritten if it changed.
+func installFish(out *output.Context, homeDir, cmd, subcommand string) error {
+	configDir := os.Getenv("XDG_CONFIG_HOME")
+	if configDir == "" {
+		configDir = filepath.Join(homeDir, ".config")
+	}
+	fishDir := filepath.Join(configDir, "fish")
+	if !util.FileExists(fishDir) {
+		return nil // Skip if fish is not set up
+	}
+
+	completion, err := exec.Command(cmd, subcommand, "fish").Output()
+	if err != nil {
+		return fmt.Errorf("failed to generate completion: %w", err)
+	}
+
+	completionPath := filepath.Join(fishDir, "completions", cmd+".fish")
+	if existing, err := os.ReadFile(completionPath); err == nil && bytes.Equal(existing, completion) {
+		out.Skipped(fmt.Sprintf("%s completion for fish already installed", cmd))
+		return nil
+	}
+
+	out.Step(fmt.Sprintf("Installing %s completion for fish", cmd))
+	if err := os.MkdirAll(filepath.Dir(completionPath), 0755); err != nil {
+		return fmt.Errorf("failed to create completions directory: %w", err)
+	}
+	if err := os.WriteFile(completionPath, completion, 0644); err != nil {
+		return fmt.Errorf("failed to write completion file: %w", err)
 	}
 
 	return nil
