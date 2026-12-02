@@ -134,6 +134,12 @@ machine edit-config
 ```
 * add `"REPOS_DIRECTORY": "$HOME/path"` to the `env` object
 
+## I want `qlone` to clone some repositories into subdirectories
+
+Add `QLONE_PREFIXES` to the `env` object of "$(devbox global path)/devbox.json" (`machine edit-config`). Each rule `prefix=directory` puts a repository whose name starts with `prefix` into `directory`, without the prefix. Separate several rules with spaces; the longest matching prefix wins. With `"QLONE_PREFIXES": "ov-im-=issue-management"`, `qlone ov-im-backend` clones into `$REPOS_DIRECTORY/issue-management/backend`.
+
+Keep `QwikiContrib` out of the rules: `qtest`, `qe2e` and `qypress` expect it in `$REPOS_DIRECTORY/QwikiContrib`.
+
 ## Docker setup fails
 
 The docker task requires a system restart. If any succeeding docker-related tasks fail (kubectl, calico, etc.) try restarting the system

@@ -14,7 +14,20 @@ if [ -z "$REPOS_DIRECTORY" ] || [ ! -d "$REPOS_DIRECTORY" ]; then
     exit 1
 fi
 
-repo_path="$REPOS_DIRECTORY/$1"
+# QLONE_PREFIXES holds space-separated rules "prefix=directory".
+# "ov-im-=issue-management" puts ov-im-backend into issue-management/backend.
+# The longest matching prefix wins.
+target=$1
+match=
+for rule in $QLONE_PREFIXES; do
+    prefix=${rule%%=*}
+    if [[ "$1" == "$prefix"?* && ${#prefix} -gt ${#match} ]]; then
+        match=$prefix
+        target="${rule#*=}/${1#"$prefix"}"
+    fi
+done
+
+repo_path="$REPOS_DIRECTORY/$target"
 
 if [ ! -d "$repo_path" ]; then
     # stdout carries only the path, so gh's output goes to stderr.

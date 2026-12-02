@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -31,16 +30,22 @@ func TestQlone(t *testing.T) {
 	tests := []struct {
 		name       string
 		args       []string
+		prefixes   string
 		reposDir   bool
 		existing   bool
 		wantErr    bool
 		wantStdout string // relative to the repos directory
-		wantGh     string // relative to the repos directory, empty if gh must not run
+		wantClone  string // repository gh clones into wantStdout, empty if gh must not run
 	}{
 		{name: "no argument", reposDir: true, wantErr: true},
 		{name: "missing repos directory", args: []string{"dotfiles"}, wantErr: true},
-		{name: "clones a missing repository", args: []string{"dotfiles"}, reposDir: true, wantStdout: "dotfiles", wantGh: "repo clone modell-aachen/dotfiles dotfiles"},
+		{name: "clones a missing repository", args: []string{"dotfiles"}, reposDir: true, wantStdout: "dotfiles", wantClone: "dotfiles"},
 		{name: "keeps an existing repository", args: []string{"dotfiles"}, reposDir: true, existing: true, wantStdout: "dotfiles"},
+		{name: "maps a prefix to a subdirectory", args: []string{"ov-im-backend"}, prefixes: "ov-im-=issue-management", reposDir: true, wantStdout: "issue-management/backend", wantClone: "ov-im-backend"},
+		{name: "keeps an existing repository in a subdirectory", args: []string{"ov-im-backend"}, prefixes: "ov-im-=issue-management", reposDir: true, existing: true, wantStdout: "issue-management/backend"},
+		{name: "ignores prefixes that do not match", args: []string{"dotfiles"}, prefixes: "ov-im-=issue-management", reposDir: true, wantStdout: "dotfiles", wantClone: "dotfiles"},
+		{name: "prefers the longest prefix", args: []string{"ov-im-backend"}, prefixes: "ov-=orgavision ov-im-=issue-management", reposDir: true, wantStdout: "issue-management/backend", wantClone: "ov-im-backend"},
+		{name: "needs a name after the prefix", args: []string{"ov-im-"}, prefixes: "ov-im-=issue-management", reposDir: true, wantStdout: "ov-im-", wantClone: "ov-im-"},
 	}
 
 	for _, tt := range tests {
@@ -52,13 +57,14 @@ func TestQlone(t *testing.T) {
 				}
 			}
 			if tt.existing {
-				if err := os.MkdirAll(filepath.Join(reposDir, "dotfiles"), 0755); err != nil {
+				if err := os.MkdirAll(filepath.Join(reposDir, tt.wantStdout), 0755); err != nil {
 					t.Fatalf("creating existing repository: %v", err)
 				}
 			}
 			ghLog := filepath.Join(t.TempDir(), "gh.log")
 			t.Setenv("REPOS_DIRECTORY", reposDir)
 			t.Setenv("FAKE_GH_LOG", ghLog)
+			t.Setenv("QLONE_PREFIXES", tt.prefixes)
 
 			stdout, err := exec.Command(bash, append([]string{filepath.Join("bash", "qlone")}, tt.args...)...).Output()
 
@@ -74,8 +80,8 @@ func TestQlone(t *testing.T) {
 			}
 			ghArgs, _ := os.ReadFile(ghLog)
 			wantGh := ""
-			if tt.wantGh != "" {
-				wantGh = strings.Replace(tt.wantGh, "dotfiles dotfiles", "dotfiles "+filepath.Join(reposDir, "dotfiles"), 1) + "\n"
+			if tt.wantClone != "" {
+				wantGh = "repo clone modell-aachen/" + tt.wantClone + " " + filepath.Join(reposDir, tt.wantStdout) + "\n"
 			}
 			if string(ghArgs) != wantGh {
 				t.Errorf("gh arguments = %q, want %q", ghArgs, wantGh)
