@@ -45,7 +45,7 @@
     "go-task": {
       "version": "latest"
     },
-    "github:modell-aachen/modac-dev-machine-setup?dir=nixpkgs/modac-dev-machine&rev=27b7246e4e23c5e6a77a589345e0397ba83cd41e#google-cloud-sdk-gke": {},
+    "github:modell-aachen/modac-dev-machine-setup?dir=nixpkgs/modac-dev-machine&rev=087950e73c3c7170e7164baafe2925bea36d0148#google-cloud-sdk-gke": {},
     "htop": {
       "version": "latest"
     },
@@ -110,7 +110,7 @@
     "yq-go": {
       "version": "latest"
     },
-    "github:modell-aachen/modac-dev-machine-setup?dir=nixpkgs/modac-dev-machine&rev=27b7246e4e23c5e6a77a589345e0397ba83cd41e": {}
+    "github:modell-aachen/modac-dev-machine-setup?dir=nixpkgs/modac-dev-machine&rev=087950e73c3c7170e7164baafe2925bea36d0148": {}
   },
   "env": {
     "DEVBOX_COREPACK_ENABLED": "true",
