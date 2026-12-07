@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/modell-aachen/machine/internal/output"
 	"github.com/modell-aachen/machine/internal/platform"
@@ -49,15 +50,21 @@ func Run(out *output.Context, plat platform.Platform) error {
 		// A refresh token exists; validate the full path (Azure + STS) so a
 		// broken exchange surfaces here instead of on the first kubectl, and is
 		// not mistaken for "needs login".
-		if err := checkSession(execPath); err != nil {
+		err := checkSession(execPath)
+		if err == nil {
+			out.Skipped("Workforce session already valid")
+			return nil
+		}
+		if !azureRefreshRejected(err) {
 			return fmt.Errorf("workforce session present but token exchange failed; "+
 				"check QUOTA_PROJECT/serviceusage and the provider audience: %w", err)
 		}
-		out.Skipped("Workforce session already valid")
-		return nil
+		// Refreshing never extends a conditional-access sign-in frequency
+		// limit: rotated tokens keep the original sign-in time.
+		out.Info("Azure rejected the stored refresh token; signing in again")
 	}
 
-	out.Step("Logging into Azure AD via device code (interactive, one-time)")
+	out.Step("Logging into Azure AD via device code (interactive)")
 	if err := deviceLogin(execPath); err != nil {
 		return fmt.Errorf("failed to obtain Azure refresh token: %w", err)
 	}
@@ -93,6 +100,10 @@ func checkSession(execPath string) error {
 		return fmt.Errorf("%w: %s", err, bytes.TrimSpace(out))
 	}
 	return nil
+}
+
+func azureRefreshRejected(err error) bool {
+	return strings.Contains(err.Error(), "Azure refresh failed:")
 }
 
 func deviceLogin(execPath string) error {
