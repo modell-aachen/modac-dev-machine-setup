@@ -15,16 +15,16 @@
     "crane": {
       "version": "latest"
     },
-    "github:dagger/nix/2a9c8528b8511a920c288e2e6e653bd9e9e80204#packages.x86_64-linux.dagger": {
+    "github:dagger/nix/1e370d36e87ed809b07aa5018643a84ddec8f302#packages.x86_64-linux.dagger": {
       "platforms": ["x86_64-linux"]
     },
-    "github:dagger/nix/2a9c8528b8511a920c288e2e6e653bd9e9e80204#packages.aarch64-linux.dagger": {
+    "github:dagger/nix/1e370d36e87ed809b07aa5018643a84ddec8f302#packages.aarch64-linux.dagger": {
       "platforms": ["aarch64-linux"]
     },
-    "github:dagger/nix/2a9c8528b8511a920c288e2e6e653bd9e9e80204#packages.x86_64-darwin.dagger": {
+    "github:dagger/nix/1e370d36e87ed809b07aa5018643a84ddec8f302#packages.x86_64-darwin.dagger": {
       "platforms": ["x86_64-darwin"]
     },
-    "github:dagger/nix/2a9c8528b8511a920c288e2e6e653bd9e9e80204#packages.aarch64-darwin.dagger": {
+    "github:dagger/nix/1e370d36e87ed809b07aa5018643a84ddec8f302#packages.aarch64-darwin.dagger": {
       "platforms": ["aarch64-darwin"]
     },
     "direnv": {
