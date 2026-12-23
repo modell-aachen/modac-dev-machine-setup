@@ -8,7 +8,7 @@
     "git": {
       "version": "latest"
     },
-    "github:modell-aachen/modac-dev-machine-setup?dir=nixpkgs/modac-dev-machine&rev=c0c7e11c361cbca61edeb09e68eb21f3215cc98b#google-cloud-sdk-gke": {},
+    "github:modell-aachen/modac-dev-machine-setup?dir=nixpkgs/modac-dev-machine&rev=266220a9f1b6168f1cc49d5ce22bb3e565d5eee7#google-cloud-sdk-gke": {},
     "jq": {
       "version": "latest"
     },
@@ -30,7 +30,7 @@
     "uv": {
       "version": "latest"
     },
-    "github:modell-aachen/modac-dev-machine-setup?dir=nixpkgs/modac-dev-machine&rev=c0c7e11c361cbca61edeb09e68eb21f3215cc98b": {}
+    "github:modell-aachen/modac-dev-machine-setup?dir=nixpkgs/modac-dev-machine&rev=266220a9f1b6168f1cc49d5ce22bb3e565d5eee7": {}
   },
   "env": {
     "KREW_ROOT": "$HOME/.krew",
