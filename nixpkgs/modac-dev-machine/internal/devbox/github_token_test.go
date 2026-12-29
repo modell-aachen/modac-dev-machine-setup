@@ -97,3 +97,24 @@ func TestGlobalUpdateWithRejectedToken(t *testing.T) {
 		})
 	}
 }
+
+func TestProvisionRecoversFromExpiredToken(t *testing.T) {
+	out, _ := setupFakeDevbox(t, "0", "0")
+	setupFakeGitHub(t)
+	t.Setenv(gitHubTokenEnv, rejectedToken)
+	t.Setenv("FAKE_FAIL_ON_TOKEN", rejectedToken)
+	t.Setenv("FAKE_SHELLENV_TOKEN", rejectedToken)
+
+	if err := GlobalUpdate(out); err != nil {
+		t.Fatalf("devbox-update failed with the expired token: %v", err)
+	}
+
+	t.Setenv("FAKE_SHELLENV_TOKEN", validToken)
+	if err := RefreshGlobalEnv(out); err != nil {
+		t.Fatalf("refresh after setup-envs failed: %v", err)
+	}
+
+	if got := os.Getenv(gitHubTokenEnv); got != validToken {
+		t.Errorf("%s = %q, want the renewed token", gitHubTokenEnv, got)
+	}
+}
