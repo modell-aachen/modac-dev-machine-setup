@@ -16,21 +16,26 @@ import (
 // The refresh also runs when the update fails: devbox removes outdated packages
 // from the global profile before installing their replacements, so a failed
 // install leaves binaries like machine and claude missing. The shellenv call
-// in refreshGlobalEnv reinstalls them.
+// in RefreshGlobalEnv reinstalls them.
 func GlobalUpdate(out *output.Context) error {
+	if err := dropRejectedGitHubToken(out); err != nil {
+		return err
+	}
+
 	out.Step("Updating devbox global environment")
 	if err := out.RunCommand("devbox", "global", "update"); err != nil {
 		updateErr := fmt.Errorf("failed to update devbox: %w", err)
-		return errors.Join(updateErr, refreshGlobalEnv(out))
+		return errors.Join(updateErr, RefreshGlobalEnv(out))
 	}
-	return refreshGlobalEnv(out)
+	return RefreshGlobalEnv(out)
 }
 
-// refreshGlobalEnv re-sources `devbox global shellenv` into the current process.
+// RefreshGlobalEnv re-sources `devbox global shellenv` into the current process.
 // After `devbox global update` adds or removes packages, the inherited PATH and
 // other devbox env vars are stale — subsequent commands launched by this process
-// would fail to find newly installed binaries without this refresh.
-func refreshGlobalEnv(out *output.Context) error {
+// would fail to find newly installed binaries without this refresh. The same goes
+// for secrets from env_from after setup-envs rewrites them.
+func RefreshGlobalEnv(out *output.Context) error {
 	out.Step("Refreshing devbox global environment")
 
 	// The assignment keeps devbox's exit code, which `eval "$(...)"` would swallow.
@@ -52,5 +57,6 @@ func refreshGlobalEnv(out *output.Context) error {
 		}
 	}
 
-	return nil
+	// env_from may have brought back a token that was dropped before.
+	return dropRejectedGitHubToken(out)
 }
