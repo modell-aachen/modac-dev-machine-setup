@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/modell-aachen/machine/internal/devbox"
 	"github.com/modell-aachen/machine/internal/output"
 	"github.com/modell-aachen/machine/internal/platform"
 	"github.com/modell-aachen/machine/internal/util"
@@ -127,14 +128,18 @@ func Run(out *output.Context, plat platform.Platform) error {
 		return err
 	}
 
-	// Inject secrets using 1Password CLI
+	return injectSecrets(out, envTplPath, envFromPath)
+}
+
+// injectSecrets resolves the template into envPath and reloads the environment,
+// so that later modules don't keep using the previous secrets.
+func injectSecrets(out *output.Context, envTplPath, envPath string) error {
 	out.Step("Injecting secrets from 1Password")
-	envPath := filepath.Join(secretsDir, ".env")
 	if err := out.RunCommand("op", "inject", "--in-file", envTplPath, "--out-file", envPath, "--force"); err != nil {
 		return fmt.Errorf("failed to inject secrets: %w", err)
 	}
 
-	return nil
+	return devbox.RefreshGlobalEnv(out)
 }
 
 func validateOpSecrets(secrets map[string]string) error {

@@ -12,13 +12,17 @@ import (
 // fakeDevboxScript fails or succeeds `devbox global update` and
 // `devbox global shellenv` depending on FAKE_UPDATE_EXIT and FAKE_SHELLENV_EXIT.
 // It records every shellenv call, which is what reinstalls missing packages of
-// the global profile.
+// the global profile. Like devbox fetching a GitHub plugin, every call fails
+// when GITHUB_TOKEN equals FAKE_FAIL_ON_TOKEN. FAKE_SHELLENV_TOKEN is the token
+// that shellenv exports from env_from.
 const fakeDevboxScript = `#!/bin/sh
+[ -z "$FAKE_FAIL_ON_TOKEN" ] || [ "$GITHUB_TOKEN" != "$FAKE_FAIL_ON_TOKEN" ] || exit 1
 case "$2" in
   update) exit "${FAKE_UPDATE_EXIT:-0}" ;;
   shellenv)
     : > "$FAKE_SHELLENV_MARKER"
     [ "${FAKE_SHELLENV_EXIT:-0}" = 0 ] || exit "$FAKE_SHELLENV_EXIT"
+    [ -z "$FAKE_SHELLENV_TOKEN" ] || echo "export GITHUB_TOKEN=$FAKE_SHELLENV_TOKEN"
     echo 'export FAKE_REFRESHED=1' ;;
 esac
 `
@@ -39,6 +43,9 @@ func setupFakeDevbox(t *testing.T, updateExit, shellenvExit string) (out *output
 	t.Setenv("FAKE_SHELLENV_EXIT", shellenvExit)
 	t.Setenv("FAKE_SHELLENV_MARKER", shellenvMarker)
 	t.Setenv("FAKE_REFRESHED", "")
+	t.Setenv("FAKE_FAIL_ON_TOKEN", "")
+	t.Setenv("FAKE_SHELLENV_TOKEN", "")
+	t.Setenv(gitHubTokenEnv, "")
 
 	out, err := output.New()
 	if err != nil {
